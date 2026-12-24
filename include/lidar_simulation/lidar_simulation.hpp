@@ -9,6 +9,14 @@
 #include "lidar_config.hpp"
 #include <limits>
 #include <algorithm>
+#include <cmath>
+#include "lidar_pose.hpp"
+#include "tf_buffer.hpp"
+#include "tf2_ros/buffer.h"
+#include "tf2_ros/transform_listener.h"
+#include "tf2/exceptions.h"
+
+
 
 
 using namespace std::chrono_literals;
@@ -33,6 +41,8 @@ class LidarPublisher : public rclcpp::Node{
                 std::chrono::duration<double>(1.0 / config.hz), 
                 std::bind(&LidarPublisher::lidar_callback,this)
             );
+            tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
+            tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
         }
 
     private:
@@ -69,20 +79,33 @@ class LidarPublisher : public rclcpp::Node{
         }
 
         void lidar_callback(){
+            LidarPose lidar_pose;
+            try{
+                auto tf_ = tf_buffer_->lookupTransform(
+                "base_link",
+                "simulation_lidar",
+                tf2::TimePointZero
+                );
+                lidar_pose.x = tf_.transform.translation.x;
+                lidar_pose.y = tf_.transform.translation.y;
+                lidar_pose.z = tf_.transform.translation.z;
+            }catch(const tf2::TransformExeption& ex){
+                RCLCPP_WARN(this->get_logger(), "%s", ex.what());
+                return;
+            }
+            
             msg.header.stamp = this->now();
             msg.is_dense = true;
             for(int i=0; i < config.point_size; i++){ //포인트 만들기
                 int offset = i * msg.point_step; //바이트 위치 오프셋
-                auto pt = get_realistic_raycast(i, config);
-                if(pt.empty()){
-                    float nan = std::numeric_limits<float>::quiet_NaN();
-                    pt = {nan,nan,nan,nan};
+                PointXYZ pt = get_realistic_raycast(i, config, lidar_pose);
+                if(std::isnan(pt.intensity)){
                     msg.is_dense = false; //유효하지않은 좌표 포함 가능
                 }
-                memcpy(&msg.data[offset], &pt[0], 4);
-                memcpy(&msg.data[offset + 4], &pt[1], 4);
-                memcpy(&msg.data[offset + 8], &pt[2], 4);
-                memcpy(&msg.data[offset + 12], &pt[3], 4);
+                memcpy(&msg.data[offset], &pt.x, 4);
+                memcpy(&msg.data[offset + 4], &pt.y, 4);
+                memcpy(&msg.data[offset + 8], &pt.z, 4);
+                memcpy(&msg.data[offset + 12], &pt.intensity, 4);
             }
             lidar_pub_->publish(msg);
         }
@@ -90,4 +113,6 @@ class LidarPublisher : public rclcpp::Node{
         rclcpp::TimerBase::SharedPtr timer_;
         rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr lidar_pub_;
         LidarConfig config;
+        std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+        std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 };
