@@ -1,7 +1,7 @@
 
 
 lidar_publisher:
-  ros_parameters:
+  ros__parameters:
     lidar:
       channel: 128
       point_size: 60000
@@ -9,9 +9,9 @@ lidar_publisher:
       min_range: 0.05
       max_range: 50.0
       frame_id: "simulation_lidar"
-      Horizontal_angle: 360 #수평각
-      Vertical_angle: 105 #수직각 (허사이 QT128 참고)
+      horizontal_angle: 360 #수평각
+      vertical_angle: 105 #수직각 (허사이 QT128 참고)
 
     map:
-      map_size: 500
+      map_size: 30
       wall_size: 100 #맵 울타리 높이
