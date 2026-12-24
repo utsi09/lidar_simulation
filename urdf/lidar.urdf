@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<robot name="lidar_simulation">
+    <link name="base_link"/>
+    <link name="simulation_lidar"/>
+    <joint name="lidar_joint" type="fixed">
+        <parent link="base_link"/>
+        <child link="simulation_lidar"/>
+        <origin xyz="0 0 1.5" rpy="0 0 0"/>
+    </joint>
+</robot>

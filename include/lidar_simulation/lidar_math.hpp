@@ -3,6 +3,7 @@
 #include <cmath>
 #include <numbers>
 #include "lidar_config.hpp"
+#include <vector>
 
 struct PointXYZ{
     double x;
@@ -11,11 +12,19 @@ struct PointXYZ{
 };
 
 
-//임시로 원형에 아무것도 없는 맵
-// void build_map(){
-//     map_round = 2 * std::numbers::pi * map_size;
-//     return;
-// }
+struct Box{
+    std::vector<int> min_box;
+    std::vector<int> max_box;
+};
+std::vector<Box> boxes;
+
+inline void make_obstacles(){
+    Box ob1;
+    ob1.min_box={10,10,0}; //직사각형 형태
+    ob1.max_box={15,13,3};
+    boxes.push_back(ob1);
+    return;
+}
 
 inline std::vector<float> get_realistic_raycast(int idx, const LidarConfig& config){
     int horizontal_num = (config.point_size + config.channel - 1) / config.channel; // 60000 / 128 = 수평 선 개수
@@ -32,6 +41,11 @@ inline std::vector<float> get_realistic_raycast(int idx, const LidarConfig& conf
     float theta = (config.vertical_angle / 2.0) - (idx % config.channel * vertical_angle_offset);
     theta = theta * std::numbers::pi / 180.0; //radian
 
+    float x_dir = cos(phi) * cos(theta);
+    float y_dir = cos(phi) * sin(theta);
+    float z_dir = sin(phi); 
+
+
     float real_x = config.map_size * cos(phi);
     float real_y = config.map_size * sin(phi);
     float real_z = config.map_size * tan(theta);
@@ -42,6 +56,7 @@ inline std::vector<float> get_realistic_raycast(int idx, const LidarConfig& conf
     if(real_z > config.wall_size) return {}; //벽 높이
 
     real_z = std::max(real_z , 0.0f); //바닥
+
     float intensity = (pt_distance - config.min_range) /
                     (config.max_range - config.min_range) * 100;
 
