@@ -76,7 +76,7 @@ class LidarPublisher : public rclcpp::Node{
                 auto pt = get_realistic_raycast(i, config);
                 if(pt.empty()){
                     float nan = std::numeric_limits<float>::quiet_NaN();
-                    pt = {nan,nan,nan};
+                    pt = {nan,nan,nan,nan};
                     msg.is_dense = false; //유효하지않은 좌표 포함 가능
                 }
                 memcpy(&msg.data[offset], &pt[0], 4);
