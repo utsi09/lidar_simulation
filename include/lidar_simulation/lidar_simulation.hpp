@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include "lidar_pose.hpp"
-#include "tf_buffer.hpp"
+
 #include "tf2_ros/buffer.h"
 #include "tf2_ros/transform_listener.h"
 #include "tf2/exceptions.h"
@@ -89,7 +89,7 @@ class LidarPublisher : public rclcpp::Node{
                 lidar_pose.x = tf_.transform.translation.x;
                 lidar_pose.y = tf_.transform.translation.y;
                 lidar_pose.z = tf_.transform.translation.z;
-            }catch(const tf2::TransformExeption& ex){
+            }catch(const tf2::TransformException& ex){
                 RCLCPP_WARN(this->get_logger(), "%s", ex.what());
                 return;
             }

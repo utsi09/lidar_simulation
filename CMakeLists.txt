@@ -28,6 +28,8 @@ target_include_directories(lidar_publisher PRIVATE
 ament_target_dependencies(lidar_publisher
   rclcpp
   sensor_msgs
+  tf2
+  tf2_ros
 )
 
 install(TARGETS

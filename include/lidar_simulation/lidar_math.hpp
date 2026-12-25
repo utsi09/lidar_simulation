@@ -5,9 +5,9 @@
 #include "lidar_config.hpp"
 #include <vector>
 #include <limits>
-#include "tf_buffer.hpp"
-#include "lidar_pose.hpp"
 
+#include "lidar_pose.hpp"
+#include "obstacle_info.hpp"
 
 struct PointXYZ{
     float x;
@@ -23,16 +23,10 @@ struct Box{
 };
 std::vector<Box> boxes;
 
-inline void make_obstacles(){
-    Box ob1;
-    ob1.min_box={10,10,0}; //직사각형 형태
-    ob1.max_box={15,13,3};
-    boxes.push_back(ob1);
-    return;
-}
 
 inline PointXYZ get_realistic_raycast(int idx, const LidarConfig& config, const LidarPose& lidar_pos){
     PointXYZ pt;
+    circle_obstacle ob1;
     int horizontal_num = (config.point_size + config.channel - 1) / config.channel; // 60000 / 128 = 수평 선 개수
     float horizontal_angle_offset = 
     static_cast<float>(config.horizontal_angle) / horizontal_num; //수평 각도 오프셋 0.7675
@@ -50,26 +44,93 @@ inline PointXYZ get_realistic_raycast(int idx, const LidarConfig& config, const 
     float x_dir = cos(theta) * cos(phi);
     float y_dir = cos(theta) * sin(phi);
     float z_dir = sin(theta); 
-    
-    float lidar_x = lidar_pos.x;
-    float lidar_y = lidar_pos.y;
-    float lidar_z = lidar_pos.z;
 
-    if(pt_distance < config.min_range || pt_distance > config.max_range 
-                                    || real_z > config.wall_size){
-        float nan = std::numeric_limits<float>::quiet_NaN();
-        pt.x = nan;
-        pt.y = nan;
-        pt.z = nan;
-        pt.intensity = nan;
-        return pt;
+    float inf = std::numeric_limits<float>::infinity();
+    float nan = std::numeric_limits<float>::quiet_NaN();
+
+    float t_sphere = inf;
+    float t_wall = inf;
+    float t_ground = inf;
+
+    float R = config.map_size;
+
+    //구체
+    {
+        float ox = lidar_pos.x - ob1.x;
+        float oy = lidar_pos.y - ob1.y;
+        float oz = lidar_pos.z - ob1.z;
+
+        float a = x_dir*x_dir + y_dir*y_dir + z_dir*z_dir;
+        float b = 2.0f * (ox*x_dir + oy*y_dir + oz*z_dir);
+        float c = ox*ox + oy*oy + oz*oz - ob1.r*ob1.r;
+
+        float d = b*b - 4*a*c;
+
+        if(d >= 0.0f){
+            float sqrt_d = std::sqrt(d);
+
+            float t1 = (-b - sqrt_d) / (2*a);
+            float t2 = (-b + sqrt_d) / (2*a);
+
+            float t = (t1 >= 0.0f) ? t1 : t2;
+
+            if(t >= 0.0f){
+                t_sphere = t;
+            }
+        }
     }
 
+    //벽
+    {
+        float a = x_dir*x_dir + y_dir*y_dir;
 
-    real_z = std::max(real_z , 0.0f); //바닥
+        float b = 2.0f * (lidar_pos.x*x_dir +
+                        lidar_pos.y*y_dir);
 
-    pt.intensity = (pt_distance - config.min_range) /
-                    (config.max_range - config.min_range) * 100;
+        float c = lidar_pos.x*lidar_pos.x +
+                lidar_pos.y*lidar_pos.y - R*R;
 
-    return {pt.x, pt.y, pt.z, pt.intensity};
+        float d = b*b - 4*a*c;
+
+        if(a > 1e-8f && d >= 0.0f){
+            float t = (-b + std::sqrt(d)) / (2*a);
+
+            float z = lidar_pos.z + t*z_dir;
+
+            if(t >= 0.0f && z >= 0.0f &&
+            z <= config.wall_size){
+                t_wall = t;
+            }
+        }
+    }
+
+    //바닥 
+    {
+        if(z_dir < 0.0f){
+            float t = -lidar_pos.z / z_dir;
+
+            float x = lidar_pos.x + t*x_dir;
+            float y = lidar_pos.y + t*y_dir;
+
+            if(t >= 0.0f && x*x + y*y <= R*R){
+                t_ground = t;
+            }
+        }
+    }
+
+    //가장 가까운 충돌점
+    float t = std::min({t_sphere, t_wall, t_ground});
+
+    if(t < config.min_range || t > config.max_range){
+        return {nan, nan, nan, nan};
+    }
+    pt.x = t * x_dir;
+    pt.y = t * y_dir;
+    pt.z = t * z_dir;
+
+    pt.intensity = 100.0f -
+        (t - config.min_range) /
+        (config.max_range - config.min_range) * 100.0f;
+
+    return pt;
 }
