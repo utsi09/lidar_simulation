@@ -19,5 +19,5 @@
 # 12.25
     구체형 장애물 추가
     바닥, 벽, 구체 방정식 토대로 최소 충돌 좌표로 시뮬레이션
-    ![LiDAR_Simulation](./장애물과내부.png)
-    ![LiDAR_Simulation](./외부시점.png)
+![LiDAR_Simulation](./장애물과내부.png)
+![LiDAR_Simulation](./외부시점.png)
