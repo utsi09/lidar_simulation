@@ -32,6 +32,6 @@
 
     https://www.pbr-book.org/3ed-2018/Shapes/Spheres
     
-![LiDAR_Simulation](./장애물과내부.png)
+![LiDAR_Simulation](./구체2개.png)
 ![LiDAR_Simulation](./외부시점.png)
 

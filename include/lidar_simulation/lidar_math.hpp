@@ -27,6 +27,11 @@ std::vector<Box> boxes;
 inline PointXYZ get_realistic_raycast(int idx, const LidarConfig& config, const LidarPose& lidar_pos){
     PointXYZ pt;
     circle_obstacle ob1;
+    circle_obstacle ob2;
+    ob2.x = -3;
+    ob2.y = -5;
+    ob2.z = 2;
+    ob2.r = 2;
     int horizontal_num = (config.point_size + config.channel - 1) / config.channel; // 60000 / 128 = 수평 선 개수
     float horizontal_angle_offset = 
     static_cast<float>(config.horizontal_angle) / horizontal_num; //수평 각도 오프셋 0.7675
@@ -49,13 +54,15 @@ inline PointXYZ get_realistic_raycast(int idx, const LidarConfig& config, const 
     float nan = std::numeric_limits<float>::quiet_NaN();
 
     float t_sphere = inf;
+    float t_sphere2 = inf;
     float t_wall = inf;
     float t_ground = inf;
 
     float R = config.map_size;
 
     //구체
-    {
+    {   
+        
         float ox = lidar_pos.x - ob1.x;
         float oy = lidar_pos.y - ob1.y;
         float oz = lidar_pos.z - ob1.z;
@@ -63,6 +70,32 @@ inline PointXYZ get_realistic_raycast(int idx, const LidarConfig& config, const 
         float a = x_dir*x_dir + y_dir*y_dir + z_dir*z_dir;
         float b = 2.0f * (ox*x_dir + oy*y_dir + oz*z_dir);
         float c = ox*ox + oy*oy + oz*oz - ob1.r*ob1.r;
+
+        float d = b*b - 4*a*c;
+
+        if(d >= 0.0f){
+            float sqrt_d = std::sqrt(d);
+
+            float t1 = (-b - sqrt_d) / (2*a);
+            float t2 = (-b + sqrt_d) / (2*a);
+
+            float t = (t1 >= 0.0f) ? t1 : t2;
+
+            if(t >= 0.0f){
+                t_sphere = t;
+            }
+        }
+    }
+
+    {   
+        
+        float ox = lidar_pos.x - ob2.x;
+        float oy = lidar_pos.y - ob2.y;
+        float oz = lidar_pos.z - ob2.z;
+
+        float a = x_dir*x_dir + y_dir*y_dir + z_dir*z_dir;
+        float b = 2.0f * (ox*x_dir + oy*y_dir + oz*z_dir);
+        float c = ox*ox + oy*oy + oz*oz - ob2.r*ob2.r;
 
         float d = b*b - 4*a*c;
 
@@ -119,7 +152,7 @@ inline PointXYZ get_realistic_raycast(int idx, const LidarConfig& config, const 
     }
 
     //가장 가까운 충돌점
-    float t = std::min({t_sphere, t_wall, t_ground});
+    float t = std::min({t_sphere, t_sphere2, t_wall, t_ground});
 
     if(t < config.min_range || t > config.max_range){
         return {nan, nan, nan, nan};
